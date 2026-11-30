@@ -105,8 +105,9 @@ jobs:
             # than the commit the review read.
             [ "$head" = "$REVIEWED_SHA" ] || skip "the head moved since the review"
             # The latest review of github-actions[bot] on this commit, not any of them.
+            # COMMENTED reviews (inline comments) do not change the approval, as on GitHub.
             last_state=$(gh api "repos/$GH_REPO/pulls/$PR/reviews" --paginate \
-              --jq ".[] | select(.user.login == \"github-actions[bot]\" and .commit_id == \"$head\") | .state" | tail -n1)
+              --jq ".[] | select(.user.login == \"github-actions[bot]\" and .commit_id == \"$head\" and .state != \"COMMENTED\") | .state" | tail -n1)
             [ "$last_state" = APPROVED ] || skip "no github-actions approval on $head"
             gh api -X POST "repos/$GH_REPO/statuses/$head" -f state=success -f context="$CONTEXT" \
               -f description="Approved by the Claude dependency review" >/dev/null
