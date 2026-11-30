@@ -128,6 +128,11 @@ jobs:
               && grep -qiE 'status check|review|approv|in progress|expected|pending|head branch was modified' <<<"$msg"; then
               skip "$msg"
             fi
+            # The review and the end of the CI can both reach the merge: one wins.
+            if [ "$(gh api "repos/$GH_REPO/pulls/$PR" --jq .merged)" = true ]; then
+              echo "::notice::PR #$PR already merged by a concurrent run"
+              exit 0
+            fi
             cat /tmp/merge-error
             echo "::error::PR #$PR not merged: ${msg:-see the error above}"
             exit 1
