@@ -31,7 +31,7 @@ This is **scality/workflows**, a repository of reusable GitHub Actions workflows
 - Workflow files use `.yaml` extension (except `claude-code-review.yml` and `claude-code-dependency-review.yml`)
 - All workflows use `workflow_call` trigger with typed `inputs` and `secrets`
 - Secrets have sensible defaults where possible (e.g., `GITHUB_TOKEN` for registry auth)
-- Actions are pinned to major version tags (e.g., `@v6`, `@v3`)
+- Actions are pinned to major version tags (e.g., `@v6`, `@v3`), except where a step reads a key with special rights: `dependency-merge.yaml` pins its App token action by SHA
 - `tests.yaml` calls all workflows locally (`./.github/workflows/...`) to validate on PR
 
 ## Testing
