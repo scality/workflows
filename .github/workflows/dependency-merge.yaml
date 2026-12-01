@@ -30,7 +30,8 @@ jobs:
   merge:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    # Environment secrets cannot be passed by the caller: the job reads the key from it.
+    # The job reads the App key from this environment. A called workflow sees the
+    # secrets of its environment only when the caller passes `secrets: inherit`.
     # No concurrency group: every step can run twice, and the merge is pinned to a SHA.
     environment: ${{ inputs.environment }}
     steps:

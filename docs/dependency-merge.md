@@ -85,6 +85,7 @@ on:
   workflow_run:
     workflows: [Pre Merge]
     types: [completed]
+    branches: ["renovate/**"]
 
 jobs:
   review-dependency-bump:
@@ -98,10 +99,12 @@ jobs:
 
   merge-dependency-bump:
     needs: review-dependency-bump
+    permissions: {}
     # needs is skipped on workflow_run: !cancelled() lets this job run anyway.
     if: >-
       !cancelled() && (
         (github.event_name == 'pull_request_target'
+         && github.event.pull_request.user.login == 'scality-renovate[bot]'
          && github.event.pull_request.base.ref == github.event.repository.default_branch
          && needs.review-dependency-bump.result == 'success')
         || (github.event_name == 'workflow_run'
@@ -110,6 +113,7 @@ jobs:
          && startsWith(github.event.workflow_run.head_branch, 'renovate/')
          && github.event.workflow_run.pull_requests[0] != null))
     uses: scality/workflows/.github/workflows/dependency-merge.yaml@v2
+    secrets: inherit
     with:
       pr-number: ${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number }}
       review-approved: ${{ needs.review-dependency-bump.outputs.approved == 'true' }}
@@ -117,6 +121,11 @@ jobs:
 
 `pull_request_target` and `workflow_run` always run the workflow of the default branch:
 a PR cannot change this logic.
+
+`secrets: inherit` is required: a called workflow reads the variables of the environment
+it targets, but sees its secrets only when the caller passes them. Without it, the App
+key is empty and the job fails with "The 'private-key' input must be set to a non-empty
+string".
 
 ## Inputs
 
