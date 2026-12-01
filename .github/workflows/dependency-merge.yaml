@@ -34,7 +34,9 @@ jobs:
     # No concurrency group: every step can run twice, and the merge is pinned to a SHA.
     environment: ${{ inputs.environment }}
     steps:
-      - uses: actions/create-github-app-token@v3
+      # Pinned by SHA, unlike the other workflows: this step reads a key that bypasses
+      # the code owner ruleset, and a moved tag would hand it to someone else.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
         with:
           app-id: ${{ inputs.merge-app-id || vars.DEPENDENCY_MERGE_APP_ID }}
