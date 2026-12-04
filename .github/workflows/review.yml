@@ -13,6 +13,12 @@ jobs:
     secrets: inherit
 
   review-dependency-bump:
-    if: github.event_name == 'pull_request_target' && github.actor == 'dependabot[bot]'
+    # The actor alone can be faked from a fork (Dependabot pushing to the fork
+    # branch): the PR author and its repository must match too.
+    if: >-
+      github.event_name == 'pull_request_target' &&
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/claude-code-dependency-review.yml
     secrets: inherit
