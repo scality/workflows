@@ -95,7 +95,8 @@ jobs:
     uses: scality/workflows/.github/workflows/claude-code-dependency-review.yml@v2
     with:
       ACTIONS_APP_ID: ${{ vars.ACTIONS_APP_ID }}
-    secrets: inherit
+    secrets:
+      ACTIONS_APP_PRIVATE_KEY: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
 
   merge-dependency-bump:
     needs: review-dependency-bump
@@ -113,7 +114,8 @@ jobs:
          && startsWith(github.event.workflow_run.head_branch, 'renovate/')
          && github.event.workflow_run.pull_requests[0] != null))
     uses: scality/workflows/.github/workflows/dependency-merge.yaml@v2
-    secrets: inherit
+    secrets:
+      MERGE_APP_PRIVATE_KEY: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
     with:
       pr-number: ${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number }}
       review-approved: ${{ needs.review-dependency-bump.outputs.approved == 'true' }}
@@ -126,10 +128,16 @@ The dependency review fails on a PR from a fork: it checks out the PR code next 
 secrets, and a fork can make a bot its `github.actor`. Filter on the PR author, as above,
 not on `github.actor` alone.
 
-`secrets: inherit` is required: a called workflow reads the variables of the environment
-it targets, but sees its secrets only when the caller passes them. Without it, the App
-key is empty and the job fails with "The 'private-key' input must be set to a non-empty
-string".
+Map `MERGE_APP_PRIVATE_KEY` even though the caller has no such secret: a called workflow
+sees an environment secret only when the caller maps it, and the job then reads the key of
+its environment. Without the mapping, the key is empty and the job fails with "The
+'private-key' input must be set to a non-empty string". Do not use `secrets: inherit`: it
+would hand every secret of the repository and the organization to the called workflow.
+
+On a public repository, GitHub blocks `pull_request_target` by default. Allow it with an
+Actions policy of the repository (Settings > Actions > Policies), scoped to the caller file.
+The policy is an allowlist: list every event of that file (`pull_request_target`,
+`workflow_run`, and `pull_request` if it has it), or the others are blocked.
 
 ## Inputs
 
