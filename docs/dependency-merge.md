@@ -122,6 +122,10 @@ jobs:
 `pull_request_target` and `workflow_run` always run the workflow of the default branch:
 a PR cannot change this logic.
 
+The dependency review fails on a PR from a fork: it checks out the PR code next to
+secrets, and a fork can make a bot its `github.actor`. Filter on the PR author, as above,
+not on `github.actor` alone.
+
 `secrets: inherit` is required: a called workflow reads the variables of the environment
 it targets, but sees its secrets only when the caller passes them. Without it, the App
 key is empty and the job fails with "The 'private-key' input must be set to a non-empty
