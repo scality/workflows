@@ -32,7 +32,7 @@ This is **scality/workflows**, a repository of reusable GitHub Actions workflows
 - All workflows use `workflow_call` trigger with typed `inputs` and `secrets`
 - Secrets have sensible defaults where possible (e.g., `GITHUB_TOKEN` for registry auth)
 - Actions are pinned to major version tags (e.g., `@v6`, `@v3`), except where a step reads a key with special rights: `dependency-merge.yaml` pins its App token action by SHA
-- Callers map each secret by name, never `secrets: inherit`. A new required secret is a breaking change: new major version
+- Callers map each secret by name, never `secrets: inherit`: see the calling conventions in `docs/index.md`
 - `actions/create-github-app-token` takes `client-id`, not the deprecated `app-id` (an App ID works as a client ID)
 - `tests.yaml` calls all workflows locally (`./.github/workflows/...`) to validate on PR
 

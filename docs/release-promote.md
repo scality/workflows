@@ -101,7 +101,9 @@ creation so a broken build blocks the GitHub Release:
 jobs:
   build:
     uses: ./.github/workflows/build.yaml
-    # Map the secrets that build.yaml declares, one by one.
+    secrets:
+      # One line per secret that build.yaml declares.
+      REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
     with:
       is-development: false
       is-latest: true

@@ -134,8 +134,8 @@ of its environment. Without the mapping, the key is empty and the job fails with
 'private-key' input must be set to a non-empty string". As everywhere, do not use
 `secrets: inherit` (see the [calling conventions](index.md#calling-conventions)).
 
-The secret is declared from v2.14.2. With an older pin, GitHub rejects the mapping: bump
-the pin and add the mapping in the same commit.
+v2.14.1 and older do not declare the secret, and GitHub rejects the mapping: bump the pin
+and add the mapping in the same commit.
 
 On a public repository, GitHub blocks `pull_request_target` by default. Allow it with an
 Actions policy of the repository (Settings > Actions > Policies), scoped to the caller file.
