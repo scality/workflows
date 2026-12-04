@@ -10,7 +10,8 @@ jobs:
   review:
     if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
     uses: ./.github/workflows/claude-code-review.yml
-    secrets: inherit
+    secrets:
+      ACTIONS_APP_PRIVATE_KEY: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
 
   review-dependency-bump:
     # The actor alone can be faked from a fork (Dependabot pushing to the fork
@@ -21,4 +22,5 @@ jobs:
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/claude-code-dependency-review.yml
-    secrets: inherit
+    secrets:
+      ACTIONS_APP_PRIVATE_KEY: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}

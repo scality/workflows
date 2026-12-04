@@ -131,8 +131,8 @@ not on `github.actor` alone.
 Map `MERGE_APP_PRIVATE_KEY` even though the caller has no such secret: a called workflow
 sees an environment secret only when the caller maps it, and the job then reads the key of
 its environment. Without the mapping, the key is empty and the job fails with "The
-'private-key' input must be set to a non-empty string". Do not use `secrets: inherit`: it
-would hand every secret of the repository and the organization to the called workflow.
+'private-key' input must be set to a non-empty string". As everywhere, do not use
+`secrets: inherit` (see the calling conventions).
 
 On a public repository, GitHub blocks `pull_request_target` by default. Allow it with an
 Actions policy of the repository (Settings > Actions > Policies), scoped to the caller file.
@@ -148,3 +148,9 @@ The policy is an allowlist: list every event of that file (`pull_request_target`
 | `merge-app-id` | `DEPENDENCY_MERGE_APP_ID` of the environment | ID of the App that merges |
 | `environment` | `dependency-merge` | Environment that holds `MERGE_APP_PRIVATE_KEY` |
 | `merge-method` | `merge` | `merge`, `squash` or `rebase` |
+
+## Secrets
+
+| Name | Description |
+|---|---|
+| `MERGE_APP_PRIVATE_KEY` | Map it as `${{ secrets.MERGE_APP_PRIVATE_KEY }}`. The job reads the key of its environment |

@@ -36,7 +36,6 @@ jobs:
       name: my-image
       registry: my.registry.com
       namespace: my-namespace
-  # secrets: inherit -> when the secret key matches the workflow
     secrets:
       REGISTRY_LOGIN: "${{ secrets.MY_REGISTRY_LOGIN }}"
       REGISTRY_PASSWORD: "${{ secrets.MY_REGISTRY_PASSWORD }}"
