@@ -67,7 +67,8 @@ jobs:
       version-type: ${{ inputs.version-type }}
       version-scope: ${{ inputs.version-scope }}
       actions-app-id: ${{ vars.ACTIONS_APP_ID }}
-    secrets: inherit
+    secrets:
+      ACTIONS_APP_PRIVATE_KEY: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
 ```
 
 `workflow_call` does not support `type: choice`, so the choice inputs live in
@@ -100,7 +101,9 @@ creation so a broken build blocks the GitHub Release:
 jobs:
   build:
     uses: ./.github/workflows/build.yaml
-    secrets: inherit
+    secrets:
+      # One line per secret that build.yaml declares.
+      REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
     with:
       is-development: false
       is-latest: true
