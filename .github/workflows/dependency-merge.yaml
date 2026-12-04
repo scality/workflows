@@ -26,7 +26,7 @@ on:
     secrets:
       MERGE_APP_PRIVATE_KEY:
         required: false
-        description: Map it from the caller even if the caller does not have it. The job then reads the key of its environment
+        description: Private key of the merge App, read from the environment. See the docs for how to pass it
 
 permissions: {}
 
@@ -34,8 +34,7 @@ jobs:
   merge:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    # The job reads the App key from this environment. A called workflow sees an
-    # environment secret only when it declares it and the caller maps it.
+    # The job reads the App key from this environment: see docs/dependency-merge.md.
     # No concurrency group: every step can run twice, and the merge is pinned to a SHA.
     environment: ${{ inputs.environment }}
     steps:
