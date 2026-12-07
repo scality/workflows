@@ -95,7 +95,8 @@ jobs:
     uses: scality/workflows/.github/workflows/claude-code-dependency-review.yml@v2
     with:
       ACTIONS_APP_ID: ${{ vars.ACTIONS_APP_ID }}
-    secrets: inherit
+    secrets:
+      ACTIONS_APP_PRIVATE_KEY: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
 
   merge-dependency-bump:
     needs: review-dependency-bump
@@ -113,7 +114,8 @@ jobs:
          && startsWith(github.event.workflow_run.head_branch, 'renovate/')
          && github.event.workflow_run.pull_requests[0] != null))
     uses: scality/workflows/.github/workflows/dependency-merge.yaml@v2
-    secrets: inherit
+    secrets:
+      MERGE_APP_PRIVATE_KEY: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
     with:
       pr-number: ${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number }}
       review-approved: ${{ needs.review-dependency-bump.outputs.approved == 'true' }}
@@ -122,10 +124,23 @@ jobs:
 `pull_request_target` and `workflow_run` always run the workflow of the default branch:
 a PR cannot change this logic.
 
-`secrets: inherit` is required: a called workflow reads the variables of the environment
-it targets, but sees its secrets only when the caller passes them. Without it, the App
-key is empty and the job fails with "The 'private-key' input must be set to a non-empty
-string".
+The dependency review fails on a PR from a fork: it checks out the PR code next to
+secrets, and a fork can make a bot its `github.actor`. Filter on the PR author, as above,
+not on `github.actor` alone.
+
+Map `MERGE_APP_PRIVATE_KEY` even though the caller has no such secret: a called workflow
+sees an environment secret only when the caller passes it, and the job then reads the key
+of its environment. Without the mapping, the key is empty and the job fails with "The
+'private-key' input must be set to a non-empty string". As everywhere, do not use
+`secrets: inherit` (see the [calling conventions](index.md#calling-conventions)).
+
+v2.14.1 and older do not declare the secret, and GitHub rejects the mapping: bump the pin
+and add the mapping in the same commit.
+
+On a public repository, GitHub blocks `pull_request_target` by default. Allow it with an
+Actions policy of the repository (Settings > Actions > Policies), scoped to the caller file.
+The policy is an allowlist: list every event of that file (`pull_request_target`,
+`workflow_run`, and `pull_request` if it has it), or the others are blocked.
 
 ## Inputs
 
@@ -136,3 +151,9 @@ string".
 | `merge-app-id` | `DEPENDENCY_MERGE_APP_ID` of the environment | ID of the App that merges |
 | `environment` | `dependency-merge` | Environment that holds `MERGE_APP_PRIVATE_KEY` |
 | `merge-method` | `merge` | `merge`, `squash` or `rebase` |
+
+## Secrets
+
+| Name | Description |
+|---|---|
+| `MERGE_APP_PRIVATE_KEY` | Private key of the merge App, in the environment |

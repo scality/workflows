@@ -82,7 +82,7 @@ jobs:
         # (e.g. promote.yaml) in the calling repository.
         if: ${{ !inputs.dry-run }}
         with:
-          app-id: ${{ inputs.actions-app-id }}
+          client-id: ${{ inputs.actions-app-id }}
           private-key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
 
       - name: Checkout

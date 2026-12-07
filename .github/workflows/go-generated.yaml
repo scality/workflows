@@ -158,7 +158,7 @@ jobs:
       - uses: actions/create-github-app-token@v3
         id: app-token
         with:
-          app-id: ${{ inputs.actions-app-id }}
+          client-id: ${{ inputs.actions-app-id }}
           private-key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
