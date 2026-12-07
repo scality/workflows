@@ -14,7 +14,6 @@ on: pull_request
 jobs:
   go-generated:
     uses: scality/workflows/.github/workflows/go-generated.yaml@v2
-    secrets: inherit
 ```
 
 By default it runs `go mod tidy` then `go generate ./...`. A Kubebuilder project
@@ -24,7 +23,6 @@ also regenerates its manifests:
 jobs:
   go-generated:
     uses: scality/workflows/.github/workflows/go-generated.yaml@v2
-    secrets: inherit
     with:
       commands: |
         go mod tidy

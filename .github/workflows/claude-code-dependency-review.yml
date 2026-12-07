@@ -106,7 +106,7 @@ jobs:
         uses: actions/create-github-app-token@v3
         id: app-token
         with:
-          app-id: ${{ inputs.ACTIONS_APP_ID }}
+          client-id: ${{ inputs.ACTIONS_APP_ID }}
           private-key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           # Only to fetch private dependencies.
@@ -154,7 +154,7 @@ jobs:
         continue-on-error: true
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ inputs.ACTIONS_APP_ID || vars.ACTIONS_APP_ID }}
+          client-id: ${{ inputs.ACTIONS_APP_ID || vars.ACTIONS_APP_ID }}
           private-key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: agent-hub
@@ -233,7 +233,7 @@ jobs:
         continue-on-error: true
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ inputs.ACTIONS_APP_ID || vars.ACTIONS_APP_ID }}
+          client-id: ${{ inputs.ACTIONS_APP_ID || vars.ACTIONS_APP_ID }}
           private-key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ inputs.cost_report_repo }}
