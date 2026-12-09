@@ -18,17 +18,17 @@ on:
         description: Deprecated, unused
       ACTIONS_APP_PRIVATE_KEY:
         required: false
-        description: Private key for the GitHub App used to access private repositories
+        description: Private key of the GitHub App that checks out the agent-hub marketplace and posts the cost report
     inputs:
       ACTIONS_APP_ID:
         required: false
         type: string
-        description: App ID for the GitHub App used to access private repositories during dependency install. The agent-hub marketplace is checked out with the ACTIONS_APP_ID org variable when this is not set
+        description: App ID of the GitHub App that checks out the agent-hub marketplace and posts the cost report. The ACTIONS_APP_ID org variable is used when this is not set
+      # Deprecated: unused since the dependencies are no longer installed, kept so callers passing it keep working
       node-version:
         required: false
         type: string
-        default: '22'
-        description: Node.js version to use for dependency installation
+        description: Deprecated, unused
       model:
         type: string
         description: Claude model to use for the review
@@ -97,54 +97,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 1
-          # yarn and Claude run on the PR code: leave no token in its git config.
+          # Claude runs on the PR code: leave no token in its git config.
           persist-credentials: false
-
-      - name: Generate token for private repositories
-        if: inputs.ACTIONS_APP_ID != ''
-        continue-on-error: true
-        uses: actions/create-github-app-token@v3
-        id: app-token
-        with:
-          client-id: ${{ inputs.ACTIONS_APP_ID }}
-          private-key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          # Only to fetch private dependencies.
-          permission-contents: read
-
-      - name: Configure git for private repositories
-        if: steps.app-token.outputs.token != ''
-        run: |
-          git config --global url."https://x-access-token:${GIT_ACCESS_TOKEN}@github.com/".insteadOf "https://github.com/"
-        env:
-          GIT_ACCESS_TOKEN: ${{ steps.app-token.outputs.token }}
-
-      - name: Set up Node.js
-        if: hashFiles('yarn.lock') != ''
-        uses: actions/setup-node@v6
-        with:
-          node-version: ${{ inputs.node-version }}
-
-      - name: Install dependencies
-        id: install-deps
-        if: hashFiles('yarn.lock') != ''
-        continue-on-error: true
-        env:
-          # --ignore-scripts does not stop yarn from running the yarn-path of a
-          # .yarnrc in the PR: this does.
-          YARN_IGNORE_PATH: "1"
-        run: yarn install --frozen-lockfile --ignore-scripts
-
-      - name: Warn on failed dependency install
-        if: steps.install-deps.outcome == 'failure'
-        run: echo "::warning::yarn install failed — dependency review will run without node_modules. This may happen if the project uses private registries requiring authentication."
-
-      # The token is owner-wide: do not leave it readable by Claude
-      - name: Remove git credentials for private repositories
-        if: always() && steps.app-token.outputs.token != ''
-        run: git config --global --remove-section "url.https://x-access-token:${GIT_ACCESS_TOKEN}@github.com/"
-        env:
-          GIT_ACCESS_TOKEN: ${{ steps.app-token.outputs.token }}
 
       # agent-hub is internal: clone it with a token scoped to it, then drop the remote
       # so the token does not stay on disk
