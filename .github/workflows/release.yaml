@@ -246,6 +246,9 @@ jobs:
           private-key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
           permission-actions: read
           permission-contents: write
+          # GitHub asks for it to tag an older commit when the workflow files
+          # changed since, which can happen during the wait.
+          permission-workflows: write
 
       - name: Checkout
         uses: actions/checkout@v7

@@ -128,7 +128,7 @@ artifact: no build job is needed.
 | `version-scope` | yes | n/a | `patch`, `minor` or `major` |
 | `product-name` | no | _(empty)_ | Optional; prefixed to the tag annotation message when set |
 | `allowed-branch` | no | `main` | Only ref allowed to cut releases |
-| `actions-app-id` | unless `dry-run` | n/a | GitHub App ID used to list the automerged PRs and push the tag. The App needs `actions: read`, `pull-requests: read` and `contents: write` |
+| `actions-app-id` | unless `dry-run` | n/a | GitHub App ID used to list the automerged PRs and push the tag. The App needs `actions: read`, `pull-requests: read`, `contents: write` and `workflows: write` |
 | `dry-run` | no | `false` | Compute and validate the tag, list the automerged PRs, push nothing |
 
 Secrets: `ACTIONS_APP_PRIVATE_KEY` (required unless `dry-run`).
