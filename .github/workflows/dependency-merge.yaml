@@ -143,7 +143,7 @@ jobs:
             echo "::error::PR #$PR not merged: ${msg:-see the error above}"
             exit 1
           fi
-          # Marks the PR for the human check before a product release. This call creates
+          # Only makes the PR easy to find: release.yaml relies on who merged it. This call creates
           # the label when the repository does not have it yet.
           gh api -X POST "repos/$GH_REPO/issues/$PR/labels" -f "labels[]=automerged" >/dev/null \
             || echo "::warning::could not add the automerged label"
