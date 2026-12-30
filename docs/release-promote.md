@@ -13,7 +13,8 @@ release flow of a repository:
    itself (e.g. `v1.2.3`): the repository already provides context in the
    GitHub UI; set `product-name` to prefix it (e.g. `MetalK8s v1.2.3`).
 
-Flow: click *Release* → tag is pushed → *Promote* fires → GitHub Release
+Flow: click *Release* → a GA release waits for an approval if it holds
+[automerged PRs](#approval-of-the-automerged-prs) → tag is pushed → *Promote* fires → GitHub Release
 published.
 
 !!! note
@@ -127,12 +128,40 @@ artifact: no build job is needed.
 | `version-scope` | yes | n/a | `patch`, `minor` or `major` |
 | `product-name` | no | _(empty)_ | Optional; prefixed to the tag annotation message when set |
 | `allowed-branch` | no | `main` | Only ref allowed to cut releases |
-| `actions-app-id` | unless `dry-run` | n/a | GitHub App ID used to push the tag |
-| `dry-run` | no | `false` | Compute and validate the tag without pushing |
+| `actions-app-id` | unless `dry-run` | n/a | GitHub App ID used to list the automerged PRs and push the tag. The App needs `actions: read`, `pull-requests: read`, `contents: write` and `workflows: write` |
+| `dry-run` | no | `false` | Compute and validate the tag, list the automerged PRs, push nothing |
 
 Secrets: `ACTIONS_APP_PRIVATE_KEY` (required unless `dry-run`).
 
 Outputs: `tag`, the computed release tag (e.g. `v1.2.3-alpha.1`).
+
+## Approval of the automerged PRs
+
+[`dependency-merge.yaml`](dependency-merge.md) merges Renovate PRs without a
+human. Before it pushes a GA tag, `release.yaml` lists these PRs in the summary
+of the run and waits for an approval on the `release-review` environment of the
+calling repository. With no such PR, the tag is pushed right away.
+
+- The list holds the PRs merged by the `scality-dependency-merge` App since the
+  last GA tag that holds an approval, or since the start of the history.
+- `alpha` and `beta` releases don't wait: their PRs are listed at the next GA.
+- A `dry-run` prints the list and waits for nothing, but fails if the environment
+  is not protected. Without the App ID and key, it skips the list.
+- If another GA release comes out during the wait, the run fails: start a new one.
+- The tag message keeps the PRs, who approved them and when, the comment and the
+  run. Read it with `git tag -n9 <tag>`. The run is not enough: GitHub deletes old
+  ones.
+
+Create the environment before the first GA release of a repository that uses
+`dependency-merge.yaml`, in *Settings > Environments*:
+
+- Name: `release-review`.
+- *Required reviewers*: `scality/platform` for the Platform repositories.
+- *Prevent self-review*: off, so that whoever runs the release can approve it.
+- *Allow administrators to bypass configured protection rules*: off.
+
+If the environment is missing, has no required reviewers or lets the
+administrators bypass them, the run fails before the tag is pushed.
 
 ## Promote inputs
 

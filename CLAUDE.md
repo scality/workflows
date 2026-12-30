@@ -19,7 +19,7 @@ This is **scality/workflows**, a repository of reusable GitHub Actions workflows
 | `docker-build.yaml` | Build and push Docker images with Buildx, caching, multi-platform support |
 | `trivy.yaml` | Container vulnerability scanning, uploads SARIF to GitHub Security tab |
 | `lfs-warning.yaml` | Validates file sizes in PRs, warns about files not tracked by Git LFS |
-| `release.yaml` | Computes the next semver off the last GA tag and pushes an annotated `v*` tag |
+| `release.yaml` | Computes the next semver off the last GA tag and pushes an annotated `v*` tag; a GA release waits for a human approval when it holds automerged PRs |
 | `promote.yaml` | Creates a GitHub Release from a pushed `v*` tag (pre-release on hyphenated tags) |
 | `go-generated.yaml` | Reruns the Go code generation (`go mod tidy`, `go generate`, ...) and fails when the result differs from what is committed; can push the regenerated code on Renovate branches |
 | `claude-code-review.yml` | AI-powered PR review via Anthropic API (Workload Identity Federation), reports costs to `cost-center-review` |

@@ -48,10 +48,17 @@ jobs:
       actions-app-id: ${{ vars.ACTIONS_APP_ID }}
 
   release-dry-run:
+    strategy:
+      matrix:
+        # alpha computes a pre-release suffix, GA lists the automerged PRs.
+        version-type: [alpha, GA]
     uses: ./.github/workflows/release.yaml
+    secrets:
+      ACTIONS_APP_PRIVATE_KEY: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
     with:
-      version-type: alpha
+      version-type: ${{ matrix.version-type }}
       version-scope: patch
+      actions-app-id: ${{ vars.ACTIONS_APP_ID }}
       # PR CI runs on a merge ref, not `main`; align the guard so the job runs
       allowed-branch: ${{ github.ref_name }}
       dry-run: true

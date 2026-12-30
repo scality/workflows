@@ -27,7 +27,9 @@ everything else.
       new version of a dependency needs a newer Go, and a Go bump stays a human merge;
     - the App set `dependency-review/approved` on the head commit.
 
-    It also adds the `automerged` label, to find these PRs before a product release.
+    It also adds the `automerged` label, to find these PRs. A GA release lists them and waits for an
+    [approval](release-promote.md#approval-of-the-automerged-prs), which needs a
+    `release-review` environment.
 
 It runs twice: at the end of the review, and at the end of the CI, since either can
 finish last. GitHub refuses the merge while a required check runs or an approval is

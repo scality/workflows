@@ -26,12 +26,13 @@ on:
         default: main
       actions-app-id:
         description: >-
-          GitHub App ID used to push the tag (usually vars.ACTIONS_APP_ID).
+          GitHub App ID used to list the automerged PRs and to push the tag
+          (usually vars.ACTIONS_APP_ID).
           Required unless dry-run is set.
         required: false
         type: string
       dry-run:
-        description: "Compute and validate the tag without pushing it"
+        description: "Compute and validate the tag, list the automerged PRs, push nothing"
         required: false
         type: boolean
         default: false
@@ -44,8 +45,8 @@ on:
         description: "The release tag (e.g. v1.2.3 or v1.2.3-alpha.1)"
         value: ${{ jobs.prepare-version.outputs.tag }}
 
-# The tag is created and pushed with the GitHub App token; the default
-# GITHUB_TOKEN only needs to read the repository.
+# The tag is pushed, and the automerged PRs are read, with the GitHub App token:
+# asking for more than `contents: read` here would break the callers at startup.
 permissions:
   contents: read
 
@@ -55,6 +56,10 @@ jobs:
     if: github.ref_name == inputs.allowed-branch
     outputs:
       tag: ${{ steps.compose.outputs.tag }}
+      last-ga-tag: ${{ steps.compose.outputs.last-ga-tag }}
+      automerged-prs: ${{ steps.automerged.outputs.prs }}
+    env:
+      HAS_APP_KEY: ${{ secrets.ACTIONS_APP_PRIVATE_KEY != '' }}
     steps:
       - name: Validate inputs
         env:
@@ -75,21 +80,10 @@ jobs:
             echo "::error::actions-app-id is required unless dry-run is set"; exit 1
           fi
 
-      - uses: actions/create-github-app-token@v3
-        id: app-token
-        # NOTE: The tag must be pushed with an App token: tags pushed with the
-        # default GITHUB_TOKEN do not trigger the `on: push: tags` workflows
-        # (e.g. promote.yaml) in the calling repository.
-        if: ${{ !inputs.dry-run }}
-        with:
-          client-id: ${{ inputs.actions-app-id }}
-          private-key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
-
       - name: Checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          token: ${{ steps.app-token.outputs.token || github.token }}
 
       - name: Install semver tool
         run: |
@@ -131,17 +125,183 @@ jobs:
           echo "New version: $new_version"
           echo "RELEASE_TAG=$new_version" >> "$GITHUB_ENV"
           echo "tag=$new_version" >> "$GITHUB_OUTPUT"
+          echo "last-ga-tag=$last_ga_tag" >> "$GITHUB_OUTPUT"
 
       - name: Validate ${{ env.RELEASE_TAG }} tag
         run: ./semver validate "$RELEASE_TAG"
 
-      - name: Create and push `${{ env.RELEASE_TAG }}` tag
-        if: ${{ !inputs.dry-run }}
+      - uses: actions/create-github-app-token@v3
+        id: app-token
+        # A dry-run can come without the App: it then skips the list.
+        if: inputs.version-type == 'GA' && (!inputs.dry-run || (inputs.actions-app-id && env.HAS_APP_KEY == 'true'))
+        with:
+          client-id: ${{ inputs.actions-app-id }}
+          private-key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-contents: read
+          permission-pull-requests: read
+
+      - name: List the automerged PRs to approve
+        id: automerged
+        if: steps.app-token.outputs.token
         env:
-          PRODUCT_NAME: ${{ inputs.product-name }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          MERGE_APP: scality-dependency-merge
         run: |
+          set -o pipefail
+
+          # `mergedBy` and not the `automerged` label, which anyone can edit.
+          # shellcheck disable=SC2016 # GraphQL variables, not shell ones
+          gh api graphql --paginate -F owner='{owner}' -F name='{repo}' -f query='
+            query($owner: String!, $name: String!, $endCursor: String) {
+              repository(owner: $owner, name: $name) {
+                pullRequests(states: MERGED, first: 100, after: $endCursor) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes { number title url mergeCommit { oid } mergedBy { login } }
+                }
+              }
+            }' --jq '.data.repository.pullRequests.nodes[]
+              | select(.mergedBy.login == env.MERGE_APP)
+              | [.mergeCommit.oid, "- [#\(.number)](\(.url)) \(.title)"] | @tsv' > merged.tsv
+
+          # Print the PRs of merged.tsv that are in HEAD and not in the tag $1.
+          list_prs() {
+            while IFS=$'\t' read -r oid line; do
+              git merge-base --is-ancestor "$oid" HEAD || continue
+              if [[ -n "$1" ]] && git merge-base --is-ancestor "$oid" "$1"; then continue; fi
+              echo "$line"
+            done < merged.tsv
+          }
+
+          if [[ -z "$(list_prs "")" ]]; then
+            echo "No automerged PR in this release." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # Start from the last GA tag that holds an approval, not from the last GA
+          # tag: that one can hold PRs nobody approved. Annotated tags only: on a
+          # lightweight one, git reads the trailers of the commit.
+          approved_tag=$(git tag --merged HEAD --sort=version:refname --list "v*" \
+            --format='%(if:equals=tag)%(objecttype)%(then)%(if)%(contents:trailers:key=Approved-by)%(then)%(refname:short)%(end)%(end)' \
+            | { grep '^v[^-]*$' || true; } | tail -n 1)
+
+          prs=$(list_prs "$approved_tag")
+          if [[ -z "$prs" ]]; then
+            echo "No automerged PR since $approved_tag, the last approved release." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "### Automerged PRs to approve before $RELEASE_TAG"
+            echo
+            echo "Merged without a human since ${approved_tag:-the start of the history}:"
+            echo
+            echo "$prs"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          numbers=$(grep -oP '^- \[\K#\d+' <<< "$prs" | paste -sd ' ')
+          # An empty output would skip the approval.
+          [[ -n "$numbers" ]] || { echo "::error::could not read the PR numbers"; exit 1; }
+          echo "prs=$numbers" >> "$GITHUB_OUTPUT"
+
+      - name: Check that release-review is protected
+        # GitHub creates a missing environment with no protection, and the
+        # approve job would pass without anyone looking at the list. Also run in
+        # dry-run, to know it before the release.
+        if: steps.automerged.outputs.prs
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          rules=$(gh api "repos/{owner}/{repo}/environments/release-review" \
+            --jq 'select(.can_admins_bypass == false) | .protection_rules[].type' || true)
+          if ! grep -qx required_reviewers <<< "$rules"; then
+            echo "::error::the release-review environment must exist, have required reviewers and not let the administrators bypass them: see https://github.com/scality/workflows/blob/main/docs/release-promote.md#approval-of-the-automerged-prs"
+            exit 1
+          fi
+
+  approve:
+    needs: prepare-version
+    if: needs.prepare-version.outputs.automerged-prs && !inputs.dry-run
+    runs-on: ubuntu-latest
+    environment: release-review
+    permissions: {}
+    outputs:
+      approved-at: ${{ steps.approved.outputs.at }}
+    steps:
+      # The approvals API gives no date. This job starts right after the approval.
+      - id: approved
+        run: echo "at=$(date -u +%FT%TZ)" >> "$GITHUB_OUTPUT"
+
+  push-tag:
+    needs: [prepare-version, approve]
+    # `approve` is skipped when there is nothing to approve.
+    if: >-
+      !cancelled() && !inputs.dry-run
+      && needs.prepare-version.result == 'success'
+      && (needs.approve.result == 'success'
+        || (needs.approve.result == 'skipped' && !needs.prepare-version.outputs.automerged-prs))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@v3
+        id: app-token
+        # NOTE: The tag must be pushed with an App token: tags pushed with the
+        # default GITHUB_TOKEN do not trigger the `on: push: tags` workflows
+        # (e.g. promote.yaml) in the calling repository.
+        with:
+          client-id: ${{ inputs.actions-app-id }}
+          private-key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-contents: write
+          # GitHub asks for it to tag an older commit when the workflow files
+          # changed since, which can happen during the wait.
+          permission-workflows: write
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Check that no other GA release came out meanwhile
+        # The approval can take days. A tag computed before another release could
+        # be higher than it and miss its commits.
+        env:
+          LAST_GA_TAG: ${{ needs.prepare-version.outputs.last-ga-tag }}
+        run: |
+          # When the branch moved, the checkout puts origin/<branch> back on the
+          # commit of this run, and hides the newer tags.
+          git fetch origin "+refs/heads/$GITHUB_REF_NAME:refs/remotes/origin/$GITHUB_REF_NAME"
+          last_ga_tag=$(git tag --merged "origin/$GITHUB_REF_NAME" --sort=version:refname --list "v*" | { grep -v '\-' || true; } | tail -n 1)
+          if [[ "${last_ga_tag:-0.0.0}" != "$LAST_GA_TAG" ]]; then
+            echo "::error::$last_ga_tag was released since this run started: start a new release"
+            exit 1
+          fi
+
+      - name: Create and push the tag
+        env:
+          RELEASE_TAG: ${{ needs.prepare-version.outputs.tag }}
+          PRODUCT_NAME: ${{ inputs.product-name }}
+          AUTOMERGED_PRS: ${{ needs.prepare-version.outputs.automerged-prs }}
+          APPROVED_AT: ${{ needs.approve.outputs.approved-at }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          # The approval goes in the tag: GitHub deletes old runs, and their
+          # approvals with them. The next release reads `Approved-by`.
+          {
+            echo "${PRODUCT_NAME:+$PRODUCT_NAME }$RELEASE_TAG"
+            if [[ -n "$AUTOMERGED_PRS" ]]; then
+              echo
+              echo "Automerged-PRs: $AUTOMERGED_PRS"
+              gh api "repos/{owner}/{repo}/actions/runs/$GITHUB_RUN_ID/approvals" --jq '
+                [.[] | select(.state == "approved" and any(.environments[]; .name == "release-review"))][0]
+                // error("this run has no approval on release-review")
+                | "Approved-by: \(.user.login)",
+                  (.comment | gsub("\\s+"; " ") | select(test("\\S")) | "Approval-comment: \(.)")'
+              echo "Approved-at: $APPROVED_AT"
+              echo "Release-run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            fi
+          } > "$RUNNER_TEMP/tag-message"
+
           git config --global user.email ${{ github.actor }}@scality.com
           git config --global user.name ${{ github.actor }}
 
-          git tag -a "$RELEASE_TAG" -m "${PRODUCT_NAME:+$PRODUCT_NAME }$RELEASE_TAG"
+          git tag -a "$RELEASE_TAG" -F "$RUNNER_TEMP/tag-message"
           git push origin "$RELEASE_TAG"
