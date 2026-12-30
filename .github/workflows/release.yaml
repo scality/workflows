@@ -223,8 +223,12 @@ jobs:
     runs-on: ubuntu-latest
     environment: release-review
     permissions: {}
+    outputs:
+      approved-at: ${{ steps.approved.outputs.at }}
     steps:
-      - run: echo "Automerged PRs approved, see the summary of the run."
+      # The approvals API gives no date. This job starts right after the approval.
+      - id: approved
+        run: echo "at=$(date -u +%FT%TZ)" >> "$GITHUB_OUTPUT"
 
   push-tag:
     needs: [prepare-version, approve]
@@ -276,6 +280,7 @@ jobs:
           RELEASE_TAG: ${{ needs.prepare-version.outputs.tag }}
           PRODUCT_NAME: ${{ inputs.product-name }}
           AUTOMERGED_PRS: ${{ needs.prepare-version.outputs.automerged-prs }}
+          APPROVED_AT: ${{ needs.approve.outputs.approved-at }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           # The approval goes in the tag: GitHub deletes old runs, and their
@@ -290,6 +295,7 @@ jobs:
                 // error("this run has no approval on release-review")
                 | "Approved-by: \(.user.login)",
                   (.comment | gsub("\\s+"; " ") | select(test("\\S")) | "Approval-comment: \(.)")'
+              echo "Approved-at: $APPROVED_AT"
               echo "Release-run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             fi
           } > "$RUNNER_TEMP/tag-message"

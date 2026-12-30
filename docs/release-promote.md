@@ -148,8 +148,9 @@ calling repository. With no such PR, the tag is pushed right away.
 - A `dry-run` prints the list and waits for nothing, but fails if the environment
   is not protected. Without the App ID and key, it skips the list.
 - If another GA release comes out during the wait, the run fails: start a new one.
-- The tag message keeps the PRs, who approved them, the comment and the run. Read
-  it with `git tag -n9 <tag>`. The run is not enough: GitHub deletes old ones.
+- The tag message keeps the PRs, who approved them and when, the comment and the
+  run. Read it with `git tag -n9 <tag>`. The run is not enough: GitHub deletes old
+  ones.
 
 Create the environment before the first GA release of a repository that uses
 `dependency-merge.yaml`, in *Settings > Environments*:
