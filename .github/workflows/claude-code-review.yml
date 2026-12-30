@@ -10,7 +10,7 @@ on:
       model:
         type: string
         description: Claude model to use for the review
-        default: claude-opus-5-5
+        default: claude-opus-5-6
       plugins:
         type: string
         description: Comma-separated list of skills to use from the agent hub (e.g. scality-skills@scality-agent-hub)
@@ -183,7 +183,9 @@ jobs:
       - name: Run Claude Code Review
         id: claude-review
         continue-on-error: true
-        uses: anthropics/claude-code-action@v1
+        # Pinned for now: @v1 still installs Claude Code 2.1.345, and Opus 5.6 needs 2.1.354
+        # or later. Go back to @v1 as soon as it installs one that does.
+        uses: anthropics/claude-code-action@a1c1ca95b1c7d4bc259239f197fef687e3c00ebf  # installs Claude Code 2.1.358
         with:
           # Use the job token instead of the action's OIDC -> GitHub App token exchange:
           # api.anthropic.com refuses `checks: write` in that exchange (401 permission_not_allowed).
